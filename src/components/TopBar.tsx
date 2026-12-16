@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, Bell, Moon, Sun, LogOut, Menu } from 'lucide-react';
 import type { PageId } from '../types';
 import type { AuthUser } from '../api/client';
@@ -17,6 +17,22 @@ interface TopBarProps {
 export function TopBar({ searchQuery, onSearchChange, onNavigate, unreadCount = 0, user, onLogout, onOpenMenu }: TopBarProps) {
   const lang = useLang();
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
+  const [displayName, setDisplayName] = useState(user?.fullName || '');
+  const [avatarUrl, setAvatarUrl] = useState('/admin-avatar.jpg');
+
+  useEffect(() => {
+    if (user?.fullName) setDisplayName(user.fullName);
+  }, [user?.fullName]);
+
+  useEffect(() => {
+    const onProfileUpdated = (e: Event) => {
+      const detail = (e as CustomEvent<{ fullName?: string; avatarUrl?: string }>).detail;
+      if (detail?.fullName) setDisplayName(detail.fullName);
+      if (detail?.avatarUrl) setAvatarUrl(detail.avatarUrl);
+    };
+    window.addEventListener('road_safety_profile_updated', onProfileUpdated);
+    return () => window.removeEventListener('road_safety_profile_updated', onProfileUpdated);
+  }, []);
 
   const toggleTheme = () => {
     const next = !dark;
@@ -77,13 +93,13 @@ export function TopBar({ searchQuery, onSearchChange, onNavigate, unreadCount = 
 
         <div className="flex items-center gap-3 pl-2 border-l border-[#e7eaf0]">
           <img
-            src="/admin-avatar.jpg"
-            alt={user?.fullName || 'Tamer Abdel Latif'}
+            src={avatarUrl}
+            alt={displayName || 'Tamer Abdel Latif'}
             className="w-9 h-9 rounded-full object-cover border border-[#e7eaf0]"
           />
           <div className="leading-tight">
             <div className="text-[13px] font-semibold text-[#171c25]">
-              {user?.fullName || 'Tamer Abdel Latif'}
+              {displayName || 'Tamer Abdel Latif'}
             </div>
           </div>
           {onLogout && (

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '../components/Badge';
 import { getSavedLang, translations, type Lang } from '../i18n';
+import { api } from '../api/client';
 
 interface ToggleRowProps {
   title: string;
@@ -37,8 +38,12 @@ function ToggleRow({ title, description, checked, onChange }: ToggleRowProps) {
 }
 
 export function SettingsPage() {
-  const [firstName, setFirstName] = useState('Tamer');
-  const [lastName, setLastName] = useState('Abdel Latif');
+  const [userId, setUserId] = useState<string>('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('/admin-avatar.jpg');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [currentPassword, setCurrentPassword] = useState('••••••••••••');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -53,6 +58,22 @@ export function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const t = translations[language].settings;
 
+  useEffect(() => {
+    api.getMe()
+      .then((res: any) => {
+        const u = res?.user || res;
+        if (u?._id || u?.id) setUserId(String(u._id || u.id));
+        if (u?.fullName) {
+          const parts = String(u.fullName).trim().split(/\s+/);
+          setFirstName(parts[0] || '');
+          setLastName(parts.slice(1).join(' '));
+        }
+        if (u?.email) setAdminEmail(u.email);
+        if (u?.profileImage) setAvatarUrl(u.profileImage);
+      })
+      .catch(() => {});
+  }, []);
+
   const handleLanguageChange = (lang: Lang) => {
     setLanguage(lang);
     localStorage.setItem('road_safety_lang', lang);
@@ -61,7 +82,28 @@ export function SettingsPage() {
     window.dispatchEvent(new CustomEvent('road_safety_lang_change', { detail: lang }));
   };
 
-  const handleSave = () => {
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSave = async () => {
+    const fullName = `${firstName} ${lastName}`.trim();
+    if (userId && fullName) {
+      try {
+        await api.updateAdminUser(userId, { fullName });
+      } catch {
+        // Keep UI responsive even if optional fields fail
+      }
+    }
+    window.dispatchEvent(new CustomEvent('road_safety_profile_updated', { detail: { fullName, avatarUrl } }));
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -103,8 +145,8 @@ export function SettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <img
-                  src="/admin-avatar.jpg"
-                  alt="Tamer Abdel Latif"
+                  src={avatarUrl}
+                  alt={`${firstName} ${lastName}`.trim() || 'Admin'}
                   className="w-16 h-16 rounded-full object-cover border border-[#e7eaf0]"
                 />
                 <div>
@@ -113,8 +155,16 @@ export function SettingsPage() {
                   </div>
                 </div>
               </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
               <button
                 type="button"
+                onClick={() => fileInputRef.current?.click()}
                 className="h-[40px] px-5 bg-white border border-[#e7eaf0] hover:bg-[#f7f8fa] rounded-[8px] text-[13px] font-semibold text-[#171c25] cursor-pointer"
               >
                 {t.changePhoto}
@@ -148,7 +198,7 @@ export function SettingsPage() {
 
             <div className="flex items-center gap-8 pt-1 text-[12px]">
               <span className="font-medium text-[#667085]">{t.adminEmail}</span>
-              <span className="text-[#171c25]">roadsafety.admin@gmail.com</span>
+              <span className="text-[#171c25]">{adminEmail || '—'}</span>
             </div>
           </div>
 

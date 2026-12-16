@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, TrendingUp, TrendingDown } from 'lucide-react';
+import { TrendingUp, TrendingDown } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import type { PageId } from '../types';
 import { useLang } from '../i18n';
@@ -124,13 +124,6 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
             {isAr ? 'متابعة المخاطر المرورية ونشاط المراجعة ومؤشرات النظام لحظياً' : 'Real-time road hazard telemetry, moderation activity, and system metrics'}
           </p>
         </div>
-        <button
-          onClick={() => alert('Exporting platform report CSV...')}
-          className="h-[40px] px-4 bg-white border border-[#e7eaf0] hover:bg-[#f7f8fa] rounded-[8px] text-[13px] font-semibold text-[#171c25] inline-flex items-center gap-2 transition-colors cursor-pointer"
-        >
-          <Download className="w-4 h-4 text-[#536174]" />
-          Export report
-        </button>
       </div>
 
       {/* KPI Row */}
