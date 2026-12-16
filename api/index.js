@@ -1,4 +1,8 @@
-require('dotenv').config({ path: require('path').join(__dirname, '../backend/.env') });
+const path = require('path');
+try {
+  require('dotenv').config({ path: path.join(__dirname, '../backend/.env') });
+} catch {}
+
 const app = require('../backend/src/app');
 const connectDB = require('../backend/src/config/db');
 
@@ -14,6 +18,11 @@ async function ensureDB() {
 }
 
 module.exports = async (req, res) => {
-  await ensureDB();
-  return app(req, res);
+  try {
+    await ensureDB();
+    return app(req, res);
+  } catch (err) {
+    console.error('Vercel API error:', err);
+    res.status(500).json({ error: { message: err?.message || 'Internal server error' } });
+  }
 };
