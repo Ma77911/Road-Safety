@@ -85,9 +85,6 @@ export function TopBar({ searchQuery, onSearchChange, onNavigate, unreadCount = 
             <div className="text-[13px] font-semibold text-[#171c25]">
               {user?.fullName || 'Tamer Abdel Latif'}
             </div>
-            <div className="text-[11px] text-[#667085]">
-              {user?.email || 'roadsafety.admin@gmail.com'}
-            </div>
           </div>
           {onLogout && (
             <button
