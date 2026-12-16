@@ -168,7 +168,7 @@ export const api = {
   getAdminPosts: (status = 'pending') =>
     apiFetch<any>(`/api/posts/admin?status=${encodeURIComponent(status)}`),
 
-  reviewPost: (id: string, decision: 'approved' | 'rejected') =>
+  reviewPost: (id: string, decision: 'approved' | 'rejected' | 'pending') =>
     apiFetch<any>(`/api/posts/${id}/review`, {
       method: 'PATCH',
       body: JSON.stringify({ decision }),

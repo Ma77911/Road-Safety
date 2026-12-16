@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search, Download, MapPin, Plus, Trash2, Edit2, X, Loader2 } from 'lucide-react';
+import { Search, MapPin, Plus, Trash2, Edit2, X, Loader2 } from 'lucide-react';
 import { Badge } from '../components/Badge';
 import { LocationPickerMap } from '../components/LocationPickerMap';
 import { searchPlaces, type PlaceResult } from '../utils/placeSearch';
@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import { useLang } from '../i18n';
 
 interface HazardManagementPageProps {
-  onNavigateToMap?: (lat: number, lng: number, label?: string) => void;
+  onNavigateToMap?: (lat: number, lng: number, label?: string, id?: string) => void;
 }
 
 interface HazardRow {
@@ -237,23 +237,6 @@ export function HazardManagementPage({ onNavigateToMap }: HazardManagementPagePr
     }
   };
 
-  const handleExport = () => {
-    const csv = [
-      'ID,Type,Severity,Status,Latitude,Longitude,Address,Description',
-      ...hazards.map(
-        (h) =>
-          `${h.id},${h.hazardType},${h.severityLevel},${h.hazardStatus},${h.latitude},${h.longitude},"${h.address}","${h.description}"`
-      ),
-    ].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'hazards.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -275,14 +258,6 @@ export function HazardManagementPage({ onNavigateToMap }: HazardManagementPagePr
           >
             <Plus className="w-4 h-4" />
             {isAr ? 'إضافة خطر' : 'Add Hazard'}
-          </button>
-          <button
-            type="button"
-            onClick={handleExport}
-            className="h-[40px] px-4 bg-white border border-[#e7eaf0] hover:bg-[#f7f8fa] rounded-[8px] text-[13px] font-semibold text-[#171c25] inline-flex items-center gap-2 cursor-pointer"
-          >
-            {isAr ? 'تصدير البيانات' : 'Export data'}
-            <Download className="w-4 h-4 text-[#536174]" />
           </button>
         </div>
       </div>
@@ -455,7 +430,7 @@ export function HazardManagementPage({ onNavigateToMap }: HazardManagementPagePr
             {onNavigateToMap && (
               <button
                 type="button"
-                onClick={() => onNavigateToMap(selected.latitude, selected.longitude, selected.hazardType)}
+                onClick={() => onNavigateToMap(selected.latitude, selected.longitude, selected.address || selected.hazardType, selected.id)}
                 className="h-[38px] px-4 bg-[#fbc002] hover:bg-[#e5af02] rounded-[8px] text-[12px] font-semibold text-[#171c25] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <MapPin className="w-3.5 h-3.5" />

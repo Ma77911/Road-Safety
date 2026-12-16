@@ -4,7 +4,7 @@ import { Badge } from '../components/Badge';
 import { api } from '../api/client';
 import { useLang } from '../i18n';
 
-type PostTab = 'pending' | 'approved' | 'rejected';
+type PostTab = 'all' | 'pending' | 'approved' | 'rejected';
 
 interface PostRow {
   id: string;
@@ -15,13 +15,13 @@ interface PostRow {
   date: string;
   authorName: string;
   authorUsername: string;
-  status: PostTab;
+  status: 'pending' | 'approved' | 'rejected';
 }
 
 export function CommunityManagementPage() {
   const isAr = useLang() === 'ar';
   const [posts, setPosts] = useState<PostRow[]>([]);
-  const [tab, setTab] = useState<PostTab>('pending');
+  const [tab, setTab] = useState<PostTab>('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string>('');
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function CommunityManagementPage() {
           date: p.createdAt ? new Date(p.createdAt).toLocaleString() : '—',
           authorName: p.user?.fullName || 'User',
           authorUsername: p.user?.username || '',
-          status: p.status || tab,
+          status: p.status || 'pending',
         }));
         setPosts(mapped);
         setSelectedId((prev) => (mapped.some((m) => m.id === prev) ? prev : mapped[0]?.id || ''));
@@ -66,15 +66,17 @@ export function CommunityManagementPage() {
 
   const selected = filtered.find((p) => p.id === selectedId) || filtered[0];
 
-  const handleReview = async (decision: 'approved' | 'rejected') => {
+  const handleReview = async (decision: 'approved' | 'rejected' | 'pending') => {
     if (!selected) return;
     try {
-      await api.reviewPost(selected.id, decision);
+      await api.reviewPost(selected.id, decision as 'approved' | 'rejected');
       loadPosts();
       setActionMsg(
         decision === 'approved'
           ? isAr ? 'تم اعتماد المنشور ونشره للمجتمع' : 'Post approved'
-          : isAr ? 'تم رفض المنشور' : 'Post rejected'
+          : decision === 'rejected'
+          ? isAr ? 'تم رفض المنشور' : 'Post rejected'
+          : isAr ? 'تمت إعادة المنشور إلى قيد المراجعة' : 'Post moved to pending'
       );
       setTimeout(() => setActionMsg(null), 3000);
     } catch (err) {
@@ -120,6 +122,7 @@ export function CommunityManagementPage() {
         <div className="flex items-center gap-2.5">
           {(
             [
+              { id: 'all', label: isAr ? 'الكل' : 'All' },
               { id: 'pending', label: isAr ? 'قيد المراجعة' : 'Pending' },
               { id: 'approved', label: isAr ? 'مقبولة' : 'Approved' },
               { id: 'rejected', label: isAr ? 'مرفوضة' : 'Rejected' },
@@ -253,23 +256,32 @@ export function CommunityManagementPage() {
           )}
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {selected.status === 'pending' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleReview('approved')}
-                  className="h-[38px] px-4 bg-[#fbc002] hover:bg-[#e5af02] rounded-[8px] text-[12px] font-semibold text-[#171c25] cursor-pointer"
-                >
-                  {isAr ? 'اعتماد المنشور' : 'Approve post'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleReview('rejected')}
-                  className="h-[38px] px-4 bg-white border border-[#e7eaf0] hover:bg-[#f7f8fa] rounded-[8px] text-[12px] font-semibold text-[#b13d31] cursor-pointer"
-                >
-                  {isAr ? 'رفض المنشور' : 'Reject post'}
-                </button>
-              </>
+            {selected.status !== 'approved' && (
+              <button
+                type="button"
+                onClick={() => handleReview('approved')}
+                className="h-[38px] px-4 bg-[#fbc002] hover:bg-[#e5af02] rounded-[8px] text-[12px] font-semibold text-[#171c25] cursor-pointer"
+              >
+                {isAr ? 'اعتماد المنشور' : 'Approve post'}
+              </button>
+            )}
+            {selected.status !== 'rejected' && (
+              <button
+                type="button"
+                onClick={() => handleReview('rejected')}
+                className="h-[38px] px-4 bg-white border border-[#e7eaf0] hover:bg-[#f7f8fa] rounded-[8px] text-[12px] font-semibold text-[#b13d31] cursor-pointer"
+              >
+                {isAr ? 'رفض المنشور' : 'Reject post'}
+              </button>
+            )}
+            {selected.status !== 'pending' && (
+              <button
+                type="button"
+                onClick={() => handleReview('pending')}
+                className="h-[38px] px-4 bg-white border border-[#e7eaf0] hover:bg-[#f7f8fa] rounded-[8px] text-[12px] font-semibold text-[#171c25] cursor-pointer"
+              >
+                {isAr ? 'إعادة لقيد المراجعة' : 'Set pending'}
+              </button>
             )}
             <button
               type="button"

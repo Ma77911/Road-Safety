@@ -4,9 +4,6 @@ export type PageId =
   | 'map'
   | 'users'
   | 'community'
-  | 'verification'
-  | 'ai-monitoring'
-  | 'notifications'
   | 'settings';
 
 export type BadgeVariant = 'success' | 'warning' | 'danger' | 'neutral' | 'info';

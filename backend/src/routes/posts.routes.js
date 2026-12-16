@@ -37,31 +37,33 @@ router.get('/', authenticate, asyncHandler(async (req, res) => {
   });
 }));
 
-// GET /api/posts/admin?status=pending  (admin moderation queue)
+// GET /api/posts/admin?status=all|pending|approved|rejected  (admin moderation queue)
 router.get('/admin', authenticate, requireAdmin, asyncHandler(async (req, res) => {
-  const status = oneOf(req.query.status || 'pending', C.REVIEW_STATUS, 'status');
+  const rawStatus = req.query.status || 'all';
+  const query = rawStatus === 'all' ? {} : { status: oneOf(rawStatus, C.REVIEW_STATUS, 'status') };
   const { limit, skip } = parsePage(req.query);
-  const posts = await Post.find({ status }).sort({ createdAt: 1 }).skip(skip).limit(limit)
+  const posts = await Post.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit)
     .populate('user', 'fullName username');
   res.json({ posts });
 }));
 
-// PATCH /api/posts/:id/review  { decision }  (admin)
+// PATCH /api/posts/:id/review  { decision }  (admin can approve, reject, or move back to pending)
 router.patch('/:id/review', authenticate, requireAdmin, asyncHandler(async (req, res) => {
-  const decision = oneOf(req.body.decision, ['approved', 'rejected'], 'decision');
+  const decision = oneOf(req.body.decision, ['approved', 'rejected', 'pending'], 'decision');
   const post = await Post.findById(requireId(req.params.id));
   if (!post) throw httpError(404, 'Post not found');
-  if (post.status !== 'pending') throw httpError(409, `Post already ${post.status}`);
   post.status = decision;
   post.reviewedBy = req.user._id;
   post.reviewedAt = new Date();
   await post.save();
-  const approved = decision === 'approved';
-  await notifyUsers([post.user], {
-    type: approved ? 'report_approved' : 'report_rejected',
-    title: approved ? 'Post approved' : 'Post rejected',
-    message: approved ? 'Your post is now visible to the community.' : 'Your post was reviewed and rejected.',
-  });
+  if (decision === 'approved' || decision === 'rejected') {
+    const approved = decision === 'approved';
+    await notifyUsers([post.user], {
+      type: approved ? 'report_approved' : 'report_rejected',
+      title: approved ? 'Post approved' : 'Post rejected',
+      message: approved ? 'Your post is now visible to the community.' : 'Your post was reviewed and rejected.',
+    });
+  }
   res.json({ post });
 }));
 

@@ -5,9 +5,6 @@ import {
   MapPin,
   Users,
   MessageSquare,
-  ShieldCheck,
-  Cpu,
-  Bell,
   Settings,
 } from 'lucide-react';
 import type { PageId } from '../types';
@@ -26,9 +23,6 @@ const navItems: { id: PageId; label: string; icon: React.ComponentType<{ classNa
   { id: 'map', label: 'Hazard Map', icon: MapPin },
   { id: 'users', label: 'User Management', icon: Users },
   { id: 'community', label: 'Community Management', icon: MessageSquare },
-  { id: 'verification', label: 'Verification Requests', icon: ShieldCheck },
-  { id: 'ai-monitoring', label: 'AI Monitoring', icon: Cpu },
-  { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 

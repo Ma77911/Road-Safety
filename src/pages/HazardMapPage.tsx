@@ -23,12 +23,12 @@ import {
 } from 'lucide-react';
 
 import { Badge } from '../components/Badge';
-import { searchPlaces, searchPlacesByCategory, type PlaceCategory, type PlaceResult } from '../utils/placeSearch';
+import { searchPlaces, type PlaceResult } from '../utils/placeSearch';
 import { api } from '../api/client';
 import { useLang } from '../i18n';
 
 interface HazardMapPageProps {
-  focusLocation?: { lat: number; lng: number; label?: string } | null;
+  focusLocation?: { id?: string; lat: number; lng: number; label?: string } | null;
 }
 
 interface MapMarker {
@@ -105,10 +105,6 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
   const [newHazardType, setNewHazardType] = useState('pothole');
   const [newSeverity, setNewSeverity] = useState('medium');
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
-  const [activeCategory, setActiveCategory] = useState<PlaceCategory | null>(null);
-  const [categoryPlaces, setCategoryPlaces] = useState<PlaceResult[]>([]);
-  const [categoryLimit, setCategoryLimit] = useState(25);
-  const [loadingCategory, setLoadingCategory] = useState(false);
 
   const loadMapData = useCallback(() => {
     Promise.all([api.getAdminHazards(), api.getReports('all')])
@@ -150,8 +146,21 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
         const combined = [...hazards, ...reports];
         setMarkers(combined);
 
-        if (!focusLocation && combined.length > 0) {
-          setSelected(prev => prev || combined[0]);
+        if (focusLocation) {
+          const matched =
+            (focusLocation.id && combined.find((m) => m.id === focusLocation.id)) ||
+            combined.find(
+              (m) =>
+                Math.abs(m.lat - focusLocation.lat) < 0.0005 &&
+                Math.abs(m.lng - focusLocation.lng) < 0.0005
+            );
+          if (matched) {
+            setSelected(matched);
+            setPickedLat(matched.lat);
+            setPickedLng(matched.lng);
+          }
+        } else if (combined.length > 0) {
+          setSelected((prev) => prev || combined[0]);
         }
       })
       .catch(err => console.error('Map loading error:', err));
@@ -167,21 +176,33 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
     if (focusLocation) {
       setPickedLat(focusLocation.lat);
       setPickedLng(focusLocation.lng);
-      setMapTarget({ lat: focusLocation.lat, lng: focusLocation.lng, zoom: 16 });
+      setMapTarget({ lat: focusLocation.lat, lng: focusLocation.lng, zoom: 17 });
 
-      setSelected({
-        id: 'focused',
-        source: 'report',
-        label: focusLocation.label || 'Selected Location',
-        lat: focusLocation.lat,
-        lng: focusLocation.lng,
-        severity: 'high',
-        type: 'Location',
-        status: 'focused',
-        address: '',
-      });
+      const matched =
+        (focusLocation.id && markers.find((m) => m.id === focusLocation.id)) ||
+        markers.find(
+          (m) =>
+            Math.abs(m.lat - focusLocation.lat) < 0.0005 &&
+            Math.abs(m.lng - focusLocation.lng) < 0.0005
+        );
+
+      if (matched) {
+        setSelected(matched);
+      } else {
+        setSelected({
+          id: focusLocation.id || 'focused',
+          source: 'hazard',
+          label: focusLocation.label || (isAr ? 'الموقع المحدد' : 'Selected Location'),
+          lat: focusLocation.lat,
+          lng: focusLocation.lng,
+          severity: 'high',
+          type: 'hazard',
+          status: 'active',
+          address: focusLocation.label || '',
+        });
+      }
     }
-  }, [focusLocation]);
+  }, [focusLocation, markers, isAr]);
 
   const handlePick = (lat: number, lng: number) => {
     setPickedLat(lat);
@@ -238,30 +259,6 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
       status: 'selected',
       address: place.address,
     });
-  };
-
-  const handleSelectCategory = async (cat: PlaceCategory, limit = 25) => {
-    setActiveCategory(cat);
-    setCategoryLimit(limit);
-    setLoadingCategory(true);
-    setSearchErr(null);
-    try {
-      const results = await searchPlacesByCategory(cat, limit);
-      setCategoryPlaces(results);
-      if (results.length === 0) {
-        setSearchErr(isAr ? 'لم يتم العثور على أماكن في هذه الفئة داخل أسوان.' : 'No places found in this category in Aswan.');
-      }
-    } catch {
-      setSearchErr(isAr ? 'فشل تحميل أماكن الفئة' : 'Failed to load category places');
-    } finally {
-      setLoadingCategory(false);
-    }
-  };
-
-  const handleClearCategory = () => {
-    setActiveCategory(null);
-    setCategoryPlaces([]);
-    setCategoryLimit(25);
   };
 
   const handleCreateAtLocation = async () => {
@@ -379,62 +376,6 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
         )}
       </form>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[12px] font-semibold text-[#667085]">
-          {isAr ? 'استكشاف أماكن أسوان:' : 'Explore Aswan:'}
-        </span>
-        {(
-          [
-            { key: 'hospital', ar: 'مستشفيات', en: 'Hospitals' },
-            { key: 'pharmacy', ar: 'صيدليات', en: 'Pharmacies' },
-            { key: 'school', ar: 'مدارس', en: 'Schools' },
-            { key: 'garden', ar: 'حدائق', en: 'Gardens' },
-            { key: 'market', ar: 'أسواق', en: 'Markets' },
-            { key: 'restaurant', ar: 'مطاعم', en: 'Restaurants' },
-          ] as { key: PlaceCategory; ar: string; en: string }[]
-        ).map((cat) => (
-          <button
-            key={cat.key}
-            type="button"
-            disabled={loadingCategory}
-            onClick={() => handleSelectCategory(cat.key, 25)}
-            className={`px-3 py-1.5 rounded-[8px] text-[12px] font-medium border transition-colors cursor-pointer ${
-              activeCategory === cat.key
-                ? 'bg-[#2563eb] text-white border-[#2563eb]'
-                : 'bg-white text-[#171c25] border-[#e7eaf0] hover:bg-[#f8f9fb]'
-            }`}
-          >
-            {isAr ? cat.ar : cat.en}
-          </button>
-        ))}
-
-        {activeCategory && (
-          <>
-            <span className="text-[12px] text-[#667085]">
-              {loadingCategory
-                ? (isAr ? 'جاري التحميل...' : 'Loading...')
-                : `${categoryPlaces.length} ${isAr ? 'مكان' : 'places'}`}
-            </span>
-            {categoryPlaces.length >= categoryLimit && !loadingCategory && (
-              <button
-                type="button"
-                onClick={() => handleSelectCategory(activeCategory, categoryLimit + 25)}
-                className="px-3 py-1.5 rounded-[8px] text-[12px] font-medium bg-[#fff9e6] text-[#171c25] border border-[#fbc002] hover:bg-[#fbc002] cursor-pointer"
-              >
-                {isAr ? 'تحميل المزيد' : 'Load More'}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={handleClearCategory}
-              className="px-2.5 py-1.5 rounded-[8px] text-[12px] text-[#b13d31] border border-[#e7eaf0] bg-white hover:bg-[#fef2f2] cursor-pointer"
-            >
-              {isAr ? 'مسح' : 'Clear'}
-            </button>
-          </>
-        )}
-      </div>
-
       {searchResults.length > 0 && (
         <div className="bg-white border border-[#e7eaf0] rounded-[12px] divide-y divide-[#e7eaf0] max-h-52 overflow-y-auto shadow-sm">
           {searchResults.map((place) => (
@@ -463,8 +404,8 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 bg-[#eef1f6] border border-[#e7eaf0] rounded-[12px] h-[520px] relative overflow-hidden">
           <MapContainer
-            center={[24.0889, 32.8998] as [number, number]}
-            zoom={11}
+            center={focusLocation ? ([focusLocation.lat, focusLocation.lng] as [number, number]) : ([24.0889, 32.8998] as [number, number])}
+            zoom={focusLocation ? 17 : 11}
             scrollWheelZoom={true}
             className="w-full h-full"
           >
@@ -518,38 +459,6 @@ export function HazardMapPage({ focusLocation }: HazardMapPageProps) {
                 </Marker>
               ))}
             </MarkerClusterGroup>
-
-            {categoryPlaces.map((place) => (
-              <Marker
-                key={`cat-${place.id}`}
-                position={[place.latitude, place.longitude] as [number, number]}
-                icon={L.divIcon({
-                  className: '',
-                  html: `<div style="width:14px;height:14px;border-radius:9999px;background:#2563eb;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4)"></div>`,
-                  iconSize: [14, 14],
-                  iconAnchor: [7, 7],
-                })}
-                eventHandlers={{
-                  click: () => handleSelectMapPlace(place),
-                }}
-              >
-                <Popup>
-                  <strong>{place.name}</strong>
-                  {place.category ? (
-                    <>
-                      <br />
-                      <span>{place.category}</span>
-                    </>
-                  ) : null}
-                  {place.address ? (
-                    <>
-                      <br />
-                      <span>{place.address}</span>
-                    </>
-                  ) : null}
-                </Popup>
-              </Marker>
-            ))}
 
             {selected?.id === 'picked' || selected?.id === 'search' ? (
               <Marker

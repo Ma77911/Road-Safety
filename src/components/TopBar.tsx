@@ -1,20 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Search, Bell, Moon, Sun, LogOut, Menu } from 'lucide-react';
-import type { PageId } from '../types';
+import { Search, Moon, Sun, LogOut, Menu } from 'lucide-react';
 import type { AuthUser } from '../api/client';
 import { useLang } from '../i18n';
 
 interface TopBarProps {
   searchQuery: string;
   onSearchChange: (q: string) => void;
-  onNavigate: (page: PageId) => void;
-  unreadCount?: number;
   user?: AuthUser | null;
   onLogout?: () => void;
   onOpenMenu?: () => void;
 }
 
-export function TopBar({ searchQuery, onSearchChange, onNavigate, unreadCount = 0, user, onLogout, onOpenMenu }: TopBarProps) {
+export function TopBar({ searchQuery, onSearchChange, user, onLogout, onOpenMenu }: TopBarProps) {
   const lang = useLang();
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [displayName, setDisplayName] = useState(user?.fullName || '');
@@ -79,16 +76,6 @@ export function TopBar({ searchQuery, onSearchChange, onNavigate, unreadCount = 
           title={dark ? 'Light Mode' : 'Dark Mode'}
         >
           {dark ? <Sun className="w-[18px] h-[18px] text-[#171c25]" /> : <Moon className="w-[18px] h-[18px] text-[#171c25]" />}
-        </button>
-        <button
-          onClick={() => onNavigate('notifications')}
-          className="relative w-10 h-10 rounded-[10px] bg-[#f7f8fa] hover:bg-[#eff2f6] flex items-center justify-center transition-colors cursor-pointer"
-          title="Notifications"
-        >
-          <Bell className="w-[18px] h-[18px] text-[#171c25]" />
-          {unreadCount > 0 && (
-            <span className="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-[#b13d31] ring-2 ring-white" />
-          )}
         </button>
 
         <div className="flex items-center gap-3 pl-2 border-l border-[#e7eaf0]">

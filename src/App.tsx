@@ -6,9 +6,6 @@ import { HazardManagementPage } from './pages/HazardManagementPage';
 import { HazardMapPage } from './pages/HazardMapPage';
 import { UserManagementPage } from './pages/UserManagementPage';
 import { CommunityManagementPage } from './pages/CommunityManagementPage';
-import { VerificationRequestsPage } from './pages/VerificationRequestsPage';
-import { AiMonitoringPage } from './pages/AiMonitoringPage';
-import { NotificationsPage } from './pages/NotificationsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { LoginPage } from './pages/LoginPage';
 import { api, clearToken, getToken, type AuthUser } from './api/client';
@@ -20,9 +17,8 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
-  const [mapFocus, setMapFocus] = useState<{ lat: number; lng: number; label?: string } | null>(null);
+  const [mapFocus, setMapFocus] = useState<{ id?: string; lat: number; lng: number; label?: string } | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const lang = getSavedLang();
@@ -35,25 +31,6 @@ export function App() {
     window.addEventListener('road_safety_unauthorized', onUnauthorized);
     return () => window.removeEventListener('road_safety_unauthorized', onUnauthorized);
   }, []);
-
-  useEffect(() => {
-    if (!user) {
-      setUnreadCount(0);
-      return;
-    }
-    const fetchUnread = () => {
-      api
-        .getNotifications(true)
-        .then((res) => {
-          const list = Array.isArray(res) ? res : res?.notifications || res?.data || [];
-          setUnreadCount(list.length);
-        })
-        .catch(() => {});
-    };
-    fetchUnread();
-    const timer = setInterval(fetchUnread, 15000);
-    return () => clearInterval(timer);
-  }, [user]);
 
   useEffect(() => {
     const token = getToken();
@@ -94,8 +71,8 @@ export function App() {
     setUser(null);
   };
 
-  const navigateToMap = (lat: number, lng: number, label?: string) => {
-    setMapFocus({ lat, lng, label });
+  const navigateToMap = (lat: number, lng: number, label?: string, id?: string) => {
+    setMapFocus({ id, lat, lng, label });
     setActivePage('map');
   };
 
@@ -111,12 +88,6 @@ export function App() {
         return <UserManagementPage />;
       case 'community':
         return <CommunityManagementPage />;
-      case 'verification':
-        return <VerificationRequestsPage onNavigateToMap={navigateToMap} />;
-      case 'ai-monitoring':
-        return <AiMonitoringPage />;
-      case 'notifications':
-        return <NotificationsPage />;
       case 'settings':
         return <SettingsPage />;
     }
@@ -134,8 +105,6 @@ export function App() {
         <TopBar
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
-          onNavigate={setActivePage}
-          unreadCount={unreadCount}
           user={user}
           onLogout={handleLogout}
           onOpenMenu={() => setMobileMenuOpen(true)}
